@@ -75,8 +75,12 @@ class _SectionView extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.fromLTRB(4, 0, 4, 10),
           child: Text(
-            [for (final p in section.partes) 'P$p ${subjectNames[p]}']
-                .join(' · '),
+            [
+              for (final p in section.partes)
+                p == 99
+                    ? 'I quesiti di calcolo di tutte le materie, passo passo'
+                    : 'P$p ${subjectNames[p]}'
+            ].join(' · '),
             style: TextStyle(
                 fontSize: 12.5, color: theme.colorScheme.onSurfaceVariant),
           ),
@@ -241,7 +245,10 @@ final _sections = <_Section>[
         compute: (v) {
           final w = v[0] + v[2] + v[4];
           final m = v[0] * v[1] + v[2] * v[3] + v[4] * v[5];
-          return 'Peso ${_f(w)} kg · momento ${_f(m)} kg·m · CG ${_f(m / w, 3)} m';
+          return '1) momenti: ${_f(v[0])}×${_f(v[1])} = ${_f(v[0] * v[1])} · ${_f(v[2])}×${_f(v[3])} = ${_f(v[2] * v[3])} · ${_f(v[4])}×${_f(v[5])} = ${_f(v[4] * v[5])}\n'
+              '2) peso totale ${_f(w)} kg · momento totale ${_f(m)} kg·m\n'
+              '3) CG = ${_f(m)} / ${_f(w)} = ${_f(m / w, 3)} m\n'
+              'CG ${_f(m / w, 3)} m';
         },
       ),
     ]),
@@ -257,7 +264,11 @@ final _sections = <_Section>[
         initial: const [3000, 25],
         compute: (v) {
           final isa = 15 - 2 * v[0] / 1000;
-          return 'T ISA ${_f(isa)} °C · quota densità ≈ ${_f(v[0] + 120 * (v[1] - isa), 0)} ft';
+          final qd = v[0] + 120 * (v[1] - isa);
+          return '1) T ISA = 15 − 2 × ${_f(v[0])} / 1000 = ${_f(isa)} °C\n'
+              '2) scarto = ${_f(v[1])} − ${_f(isa)} = ${_f(v[1] - isa)} °C\n'
+              '3) ${_f(v[0])} + 120 × ${_f(v[1] - isa)} = ${_f(qd, 0)} ft\n'
+              'Quota densità ≈ ${_f(qd, 0)} ft';
         },
       ),
     ]),
@@ -283,7 +294,8 @@ final _sections = <_Section>[
       _Calc(
         labels: const ['Quota (ft)'],
         initial: const [5000],
-        compute: (v) => 'T ISA ${_f(15 - 2 * v[0] / 1000)} °C',
+        compute: (v) => '1) 15 − 2 × ${_f(v[0])} / 1000 = ${_f(15 - 2 * v[0] / 1000)}\n'
+            'T ISA ${_f(15 - 2 * v[0] / 1000)} °C',
       ),
     ]),
     const _Topic('Nubi per famiglia', [
@@ -318,7 +330,8 @@ final _sections = <_Section>[
       _Calc(
         labels: const ['T (°C)', 'Td (°C)'],
         initial: const [22, 14],
-        compute: (v) => 'Base nubi ≈ ${_f((v[0] - v[1]) * 400, 0)} ft',
+        compute: (v) => '1) (${_f(v[0])} − ${_f(v[1])}) × 400 = ${_f((v[0] - v[1]) * 400, 0)}\n'
+            'Base nubi ≈ ${_f((v[0] - v[1]) * 400, 0)} ft',
       ),
       const _Mnemo('più T−Td si avvicina a 0, più sono probabili nebbia e nubi basse.'),
     ]),
@@ -331,38 +344,173 @@ final _sections = <_Section>[
     ]),
   ]),
   _Section('Navigazione', const [6], [
-    const _Topic('Da rotta vera a prua bussola', [
-      _Formula(
-          'TC rotta vera ± WCA = TH prua vera\nTH ± declinazione = MH prua magnetica\nMH ± deviazione = CH prua bussola'),
-      _Bullet('Declinazione: angolo tra Nord vero e magnetico, dipende dal luogo'),
-      _Bullet('Deviazione: errore della bussola di bordo (cartellino di deviazione)'),
+    const _Topic('Declinazione, deviazione e WCA', [
+      _Bullet('Declinazione: angolo tra Nord vero e Nord magnetico, dipende dal luogo (è sulla carta)'),
+      _Bullet('Deviazione: errore della bussola di bordo, dipende dalla prua (cartellino di deviazione)'),
       _Bullet('WCA: correzione verso il lato da cui soffia il vento'),
-      _Mnemo('da vero a magnetico: declinazione Est si sottrae, Ovest si somma ("East is least, West is best").'),
+      _Mnemo('da vero a magnetico: declinazione Est si sottrae, Ovest si somma ("East is least, West is best"). I calcoli passo passo sono nella scheda Calcoli.'),
+    ]),
+    _livelliSemicircolari,
+  ]),
+  _Section('Calcoli', const [99], [
+    _Topic('Tempo, distanza e velocità al suolo', [
+      const _P('Il calcolo più frequente: GS e minuti danno la distanza, distanza e GS danno i minuti. Il vento in prua si toglie alla TAS, quello in coda si aggiunge.'),
+      const _Formula('GS = TAS − vento in prua (+ in coda)\ndistanza (NM) = GS × minuti / 60\nminuti = distanza / GS × 60'),
+      _Calc(
+        labels: const ['TAS (kt)', 'Vento in prua (kt)', 'Distanza (NM)'],
+        initial: const [120, 20, 50],
+        compute: (v) {
+          final gs = v[0] - v[1];
+          if (gs <= 0) return 'Con questo vento non si avanza';
+          final min = v[2] / gs * 60;
+          return '1) GS = ${_f(v[0])} ${_minus(v[1])} = ${_f(gs)} kt\n'
+              '2) minuti = ${_f(v[2])} / ${_f(gs)} × 60 = ${_f(min)}\n'
+              'Tempo ${_hm(min / 60)}';
+        },
+      ),
+      const _P('Vento in coda: scrivilo negativo (−15 = 15 kt in coda).'),
+      const _Example('Quiz: GS 150 kt per 12 min → 150 × 12 / 60 = 30 NM'),
+      const _Example('Quiz: 45 NM in 25 min senza vento → TAS = 45 / 25 × 60 = 108 kt; con 18 kt in prua GS 90 kt → 45 / 90 × 60 = 30 min'),
+      const _Mnemo('GS / 60 = miglia al minuto: a 120 kt fai 2 NM al minuto, a 90 kt 1,5.'),
+    ]),
+    _Topic('Carburante e autonomia', [
+      const _P('Consumo orario × ore di volo = carburante consumato. Il residuo diviso il consumo orario dà le ore che restano; per la GS, le miglia.'),
+      const _Formula('ore = minuti / 60 (oppure distanza / GS)\nconsumato = consumo orario × ore\nautonomia (h) = residuo / consumo orario\nautonomia (NM) = autonomia (h) × GS'),
+      _Calc(
+        labels: const ['GS (kt)', 'Minuti volati', 'Consumo orario', 'A bordo'],
+        initial: const [100, 60, 30, 100],
+        compute: (v) {
+          final used = v[2] * v[1] / 60;
+          final left = v[3] - used;
+          final steps = '1) consumato = ${_f(v[2])} × ${_f(v[1])} / 60 = ${_f(used)}\n'
+              '2) residuo = ${_f(v[3])} − ${_f(used)} = ${_f(left)}\n';
+          if (left < 0) return '${steps}Carburante insufficiente';
+          final h = left / v[2];
+          return '${steps}3) autonomia = ${_f(left)} / ${_f(v[2])} = ${_hm(h)}\n'
+              'Autonomia residua ${_hm(h)} ≈ ${_f(h * v[0], 0)} NM';
+        },
+      ),
+      const _P('Litri o galloni: basta usare la stessa unità per consumo e carburante a bordo.'),
+      const _Example('Quiz: 200 NM a GS 133 kt con 12 US gal/h → 200 / 133 = 1,5 h → 18 gal × 3,785 = 68 l'),
+      const _Example('Quiz: 32 l/h per 45 min → 32 × 45 / 60 = 24 l'),
+      const _Mnemo('galloni e litri: converti solo alla fine, moltiplicando i galloni US per 3,785.'),
+    ]),
+    _Topic('QDM, QDR e rilevamento polare', [
+      const _Bullet('QDM: prua magnetica da tenere per andare alla stazione'),
+      const _Bullet('QDR: radiale su cui ti trovi, cioè la direzione dalla stazione verso di te'),
+      const _Bullet("RILPO: angolo tra il muso e la stazione, letto sull'ADF in senso orario"),
+      const _Formula('QDM = MH + RILPO (oltre 360, togli 360)\nQDR = QDM ± 180'),
+      _Calc(
+        labels: const ['Prua magnetica MH (°)', 'RILPO (°)'],
+        initial: const [90, 45],
+        compute: (v) {
+          final qdm = v[0] + v[1];
+          return '1) QDM = ${_hdg(v[0])} + ${_hdg(v[1])} = ${_hdg(qdm)}°\n'
+              '2) QDR = ${_hdg(qdm)} ± 180 = ${_hdg(qdm + 180)}°\n'
+              'QDM ${_hdg(qdm)}° · QDR ${_hdg(qdm + 180)}°';
+        },
+      ),
+      const _Example('Quiz: MH 030°, RILPO 030° → QDM 060°, QDR 240°'),
+      const _Example('VOR: OBS su 120° con TO e CDI centrato → sei sulla radiale 120 + 180 = 300°'),
+      const _Mnemo("QDM e QDR differiscono sempre di 180°: trovato uno, hai l'altro."),
+    ]),
+    _Topic('Intercettare un QDM o un QDR', [
+      const _P("Il gonio (o il VOR) dà la posizione attuale e il quiz chiede la prua per portarsi su un altro QDM o QDR, con l'angolo standard di 30°."),
+      const _Bullet("In allontanamento (QDR): prua = QDR desiderato + 30° se è maggiore dell'attuale, − 30° se è minore"),
+      const _Bullet('In avvicinamento (QDM): prua = QDM attuale − 30° se il desiderato è maggiore, + 30° se è minore'),
+      _Calc(
+        labels: const ['Attuale (°)', 'Desiderato (°)'],
+        initial: const [145, 160],
+        compute: (v) {
+          final d = (v[1] - v[0] + 540) % 360 - 180; // + = desiderato in senso orario
+          if (d == 0) return 'Sei già sul QDM/QDR desiderato';
+          final s = d > 0 ? 1 : -1;
+          final qdr = _hdg(v[1] + 30 * s), qdm = _hdg(v[0] - 30 * s);
+          return '1) desiderato − attuale = ${d > 0 ? '+' : '−'}${_f(d.abs())}° (${d > 0 ? 'maggiore' : 'minore'})\n'
+              '2) se sono QDR: ${_hdg(v[1])} ${s > 0 ? '+' : '−'} 30 = $qdr°\n'
+              '3) se sono QDM: ${_hdg(v[0])} ${s > 0 ? '−' : '+'} 30 = $qdm°\n'
+              'Prua QDR $qdr° · prua QDM $qdm°';
+        },
+      ),
+      const _Example('Quiz: QDR 145°, vuole il QDR 160° → 160 + 30 = 190°'),
+      const _Example('Quiz: QDM 300°, vuole il QDM 310° → 300 − 30 = 270°'),
+    ]),
+    _Topic('Da rotta vera a prua bussola', [
+      const _Formula('TH = TC + WCA (vento da destra +, da sinistra −)\nMH = TH − declinazione Est (+ Ovest)\nCH = MH − deviazione Est (+ Ovest)'),
+      _Calc(
+        labels: const ['Rotta vera TC (°)', 'WCA (°, + a destra)', 'Declinazione (°, + Est)', 'Deviazione (°, + Est)'],
+        initial: const [100, 5, 2, -1],
+        compute: (v) {
+          final th = v[0] + v[1], mh = th - v[2], ch = mh - v[3];
+          return '1) TH = ${_hdg(v[0])} ${_plus(v[1])} = ${_hdg(th)}°\n'
+              '2) MH = ${_hdg(th)} ${_minus(v[2])} = ${_hdg(mh)}°\n'
+              '3) CH = ${_hdg(mh)} ${_minus(v[3])} = ${_hdg(ch)}°\n'
+              'Prua bussola ${_hdg(ch)}°';
+        },
+      ),
+      const _P('Declinazione o deviazione Ovest: scrivila negativa (5° W = −5).'),
+      const _Example('Quiz: TH 270°, declinazione 5° W → MH = 270 + 5 = 275°'),
+      const _Example('Quiz: MH 360°, deviazione 2° E → CH = 360 − 2 = 358°'),
+      const _Mnemo('East is least, West is best: andando verso la bussola, Est si toglie e Ovest si aggiunge.'),
     ]),
     _Topic('Triangolo del vento', [
-      const _Formula(
-          'GS = TAS ± componente di vento lungo la rotta\nWCA(°) ≈ 60 × vento al traverso / TAS'),
+      const _Formula('angolo = direzione del vento − rotta\ntraverso = vento × sin(angolo) · in prua = vento × cos(angolo)\nWCA ≈ 60 × traverso / TAS → TH = TC + WCA\nGS ≈ TAS − vento in prua'),
       _Calc(
-        labels: const ['TAS (kt)', 'Vento (kt)', 'Angolo vento-rotta (°)'],
-        initial: const [100, 20, 30],
+        labels: const ['Rotta vera TC (°)', 'TAS (kt)', 'Vento da (°)', 'Vento (kt)'],
+        initial: const [90, 100, 120, 20],
         compute: (v) {
-          final a = v[2] * pi / 180;
-          final x = v[1] * sin(a) / v[0];
-          if (x.abs() > 1) return 'Vento troppo forte per tenere la rotta';
-          final wca = asin(x);
-          final gs = v[0] * cos(wca) - v[1] * cos(a);
-          return 'WCA ${_f(wca * 180 / pi)}° · GS ${_f(gs, 0)} kt';
+          final ang = (v[2] - v[0] + 540) % 360 - 180; // + = vento da destra
+          final a = ang * pi / 180;
+          final cross = v[3] * sin(a), head = v[3] * cos(a);
+          final wca = 60 * cross / v[1];
+          if (wca.abs() > 60) return 'Vento troppo forte per tenere la rotta';
+          final gs = v[1] * cos(wca * pi / 180) - head;
+          return '1) angolo = ${_hdg(v[2])} − ${_hdg(v[0])} = ${_f(ang.abs(), 0)}° ${ang >= 0 ? 'da destra' : 'da sinistra'}\n'
+              '2) traverso ${_f(cross.abs())} kt · ${head >= 0 ? 'in prua' : 'in coda'} ${_f(head.abs())} kt\n'
+              '3) WCA ≈ 60 × ${_f(cross.abs())} / ${_f(v[1])} = ${_f(wca.abs())}° → TH = ${_hdg(v[0] + wca)}°\n'
+              'TH ${_hdg(v[0] + wca)}° · GS ${_f(gs, 0)} kt';
         },
       ),
       const _Example('angolo 0° = vento in prua · 90° = al traverso · 180° = in coda'),
+      const _Mnemo('vento al traverso: tutto deriva, poco effetto sulla GS; vento in prua o in coda: tutto sulla GS, niente deriva.'),
     ]),
-    _Topic('Regola dell\'1 in 60', [
+    _Topic('Latitudine e distanze sul meridiano', [
+      const _Formula('1° di latitudine = 60 NM · 1′ = 1 NM\ndistanza (NM) = differenza di latitudine in primi'),
+      _Calc(
+        labels: const ['Partenza (°)', 'Partenza (′)', 'Arrivo (°)', 'Arrivo (′)', 'GS (kt)'],
+        initial: const [45, 30, 43, 50, 100],
+        compute: (v) {
+          final nm = ((v[0] * 60 + v[1]) - (v[2] * 60 + v[3])).abs();
+          return '1) differenza = ${nm ~/ 60}°${_f(nm % 60)}′ = ${_f(nm)}′\n'
+              '2) distanza = ${_f(nm)} NM\n'
+              '3) tempo = ${_f(nm)} / ${_f(v[4])} × 60 = ${_f(nm / v[4] * 60)} min\n'
+              '${_f(nm)} NM · ${_hm(nm / v[4])}';
+        },
+      ),
+      const _Example('Quiz: da 45°00′N, TC 180° a 100 kt per 36 min → 60 NM = 1° → 44°00′N'),
+    ]),
+    _Topic('Scala della carta', [
+      const _Formula('1 cm sulla carta = denominatore / 100.000 km\n1:500.000 → 1 cm = 5 km\nNM = km / 1,852'),
+      _Calc(
+        labels: const ['Scala 1 :', 'cm misurati'],
+        initial: const [500000, 4],
+        compute: (v) {
+          final k = v[0] / 100000, km = k * v[1];
+          return '1) 1 cm = ${_f(v[0], 0)} / 100000 = ${_f(k)} km\n'
+              '2) ${_f(v[1])} cm × ${_f(k)} = ${_f(km)} km\n'
+              '${_f(km)} km = ${_f(km / 1.852)} NM';
+        },
+      ),
+    ]),
+    _Topic("Regola dell'1 in 60", [
       const _Formula('angolo(°) = fuori rotta (NM) / distanza percorsa (NM) × 60'),
       _Calc(
         labels: const ['Fuori rotta (NM)', 'Distanza percorsa (NM)'],
         initial: const [3, 30],
-        compute: (v) => 'Errore angolare ${_f(v[0] / v[1] * 60)}°',
+        compute: (v) => '1) ${_f(v[0])} / ${_f(v[1])} × 60 = ${_f(v[0] / v[1] * 60)}\n'
+            'Errore angolare ${_f(v[0] / v[1] * 60)}°',
       ),
+      const _Mnemo('a 60 NM dalla partenza ogni NM di scarto vale 1° di errore.'),
     ]),
     _Topic('Tempo alla stazione (VOR/NDB)', [
       const _P('Accosta di 90° rispetto alla radiale e cronometra quanto impiega a variare:'),
@@ -370,23 +518,14 @@ final _sections = <_Section>[
       _Calc(
         labels: const ['T trascorso (min)', 'Variazione (°)'],
         initial: const [4, 10],
-        compute: (v) => 'Tempo alla stazione ${_f(v[0] * 60 / v[1])} min',
+        compute: (v) => '1) ${_f(v[0])} × 60 / ${_f(v[1])} = ${_f(v[0] * 60 / v[1])}\n'
+            'Tempo alla stazione ${_f(v[0] * 60 / v[1])} min',
       ),
     ]),
-    _Topic('Autonomia e carburante', [
-      const _Formula(
-          'tempo = distanza / GS\nconsumato = consumo orario × tempo\nresiduo = imbarcato − consumato'),
-      _Calc(
-        labels: const ['Distanza (NM)', 'GS (kt)', 'Consumo (l/h)', 'Imbarcato (l)'],
-        initial: const [120, 100, 30, 100],
-        compute: (v) {
-          final h = v[0] / v[1];
-          final used = v[2] * h;
-          return 'Tempo ${_hm(h)} · consumati ${_f(used)} l · residuo ${_f(v[3] - used)} l';
-        },
-      ),
+    const _Topic('Conversioni', [
+      _Formula('1 NM = 1,852 km · 1 kt = 1,852 km/h\n1 ft = 0,3048 m · 1 m = 3,28 ft\n1 lb = 0,454 kg · 1 kg = 2,2 lb\n1 US gal = 3,785 l\nAVGAS: 1 l ≈ 0,72 kg'),
+      _Mnemo('nei quiz di peso e centraggio 1 lb si arrotonda a 0,45 kg.'),
     ]),
-    _livelliSemicircolari,
   ]),
   _Section('Procedure', const [7], [
     const _Topic('Circuito di traffico', [
@@ -405,16 +544,20 @@ final _sections = <_Section>[
       _P("Distacco del flusso oltre l'angolo d'attacco critico: dipende dall'angolo, non dalla velocità, e può avvenire a qualsiasi IAS (virata stretta, manovra brusca)."),
     ]),
     _Topic('Fattore di carico in virata', [
-      const _Formula('n = 1 / cos(bank)\nVs in virata = Vs livellato × √n'),
+      const _Formula('n = 1 / cos(bank)\nVs in virata = Vs livellato × √n\ncarico sulle strutture = peso × n'),
       _Calc(
-        labels: const ['Bank (°)', 'Vs livellato (kt)'],
-        initial: const [60, 50],
+        labels: const ['Bank (°)', 'Vs livellato (kt)', 'Peso (kg)'],
+        initial: const [60, 50, 1000],
         compute: (v) {
           if (v[0].abs() >= 90) return 'Bank deve essere < 90°';
           final n = 1 / cos(v[0] * pi / 180);
-          return 'n = ${_f(n, 2)} g · Vs in virata ${_f(v[1] * sqrt(n), 0)} kt';
+          return '1) n = 1 / cos ${_f(v[0])}° = ${_f(n, 2)} g\n'
+              '2) Vs = ${_f(v[1])} × √${_f(n, 2)} = ${_f(v[1] * sqrt(n), 0)} kt\n'
+              '3) carico = ${_f(v[2])} × ${_f(n, 2)} = ${_f(v[2] * n, 0)} kg\n'
+              'n = ${_f(n, 2)} g · Vs in virata ${_f(v[1] * sqrt(n), 0)} kt';
         },
       ),
+      const _Example('Quiz: 2000 kg con fattore di carico 3 → 2000 × 3 = 6000 kg'),
     ]),
     const _Topic('Le 4 forze', [
       _P('Portanza ↕ peso, spinta ↔ resistenza: in volo livellato stabilizzato sono in equilibrio.'),
@@ -436,6 +579,15 @@ String _f(num x, [int d = 1]) {
   var s = x.toStringAsFixed(d);
   if (s.contains('.')) s = s.replaceFirst(RegExp(r'\.?0+$'), '');
   return s.replaceAll('.', ',');
+}
+
+String _plus(num x) => x < 0 ? '− ${_f(-x)}' : '+ ${_f(x)}';
+String _minus(num x) => x < 0 ? '+ ${_f(-x)}' : '− ${_f(x)}';
+
+/// Prua a 3 cifre, 001-360 (0 si dice 360).
+String _hdg(num x) {
+  final d = x.round() % 360;
+  return (d == 0 ? 360 : d).toString().padLeft(3, '0');
 }
 
 String _hm(double h) {
@@ -533,7 +685,15 @@ class _CalcState extends State<_Calc> {
             ],
           ),
           const SizedBox(height: 10),
-          Text(_result,
+          // compute() restituisce i passaggi, uno per riga; l'ultima è il risultato
+          for (final step in _result.split('\n').reversed.skip(1).toList().reversed)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 3),
+              child: Text(step,
+                  style: TextStyle(
+                      fontSize: 12.5, height: 1.3, color: theme.colorScheme.onSurfaceVariant)),
+            ),
+          Text(_result.split('\n').last,
               style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, height: 1.3)),
         ],
       ),

@@ -22,9 +22,9 @@ void main() {
       for (var p = 1; p <= 10; p++)
         Subject(parte: p, name: subjectNames[p]!, questions: const []),
     ]);
-    // da Statistiche: si apre sulla scheda della materia (P10 -> Comunicazioni)
+    // da Statistiche: si apre sulla scheda della materia (P10 -> Comunicazioni, dopo Calcoli)
     await tester.pumpWidget(MaterialApp(home: BignamiScreen(db: db, initialParte: 10)));
-    expect(DefaultTabController.of(tester.element(find.byType(TabBarView))).index, 8);
+    expect(DefaultTabController.of(tester.element(find.byType(TabBarView))).index, 9);
 
     await tester.pumpWidget(MaterialApp(home: BignamiScreen(db: db)));
     final tabs = DefaultTabController.of(tester.element(find.byType(TabBarView)));
@@ -39,9 +39,13 @@ void main() {
         await tester.pumpAndSettle();
       }
       expect(tester.takeException(), isNull, reason: 'tab $i');
-      if (i == 5) {
-        // Navigazione → 1 in 60: 3 NM su 30 NM = 6°
+      if (i == 6) {
+        // Calcoli: 1 in 60, QDM/RILPO e intercettamento coi valori iniziali
         expect(find.text('Errore angolare 6°'), findsOneWidget);
+        expect(find.text('QDM 135° · QDR 315°'), findsOneWidget);
+        expect(find.text('Prua QDR 190° · prua QDM 115°'), findsOneWidget);
+        expect(find.text('Prua bussola 104°'), findsOneWidget);
+        expect(find.text('TH 096° · GS 82 kt'), findsOneWidget);
       }
     }
   });

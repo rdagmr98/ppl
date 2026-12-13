@@ -44,6 +44,15 @@ class SeenService {
         _seenCountsKey, jsonEncode(_seenCount.map((k, v) => MapEntry(k.toString(), v))));
   }
 
+  /// Scarta i gid tolti dal database (duplicati rimossi): altrimenti il
+  /// conteggio errori ne mostra alcuni che nessun ripasso può più pescare.
+  static void prune(Set<int> valid) {
+    _wrong.retainWhere(valid.contains);
+    _wrongHistory.retainWhere(valid.contains);
+    _wrongRetried.retainWhere(valid.contains);
+    _seenCount.removeWhere((g, _) => !valid.contains(g));
+  }
+
   static int countOf(int gid) => _seenCount[gid] ?? 0;
 
   static bool hasSeen(int gid) => countOf(gid) > 0;

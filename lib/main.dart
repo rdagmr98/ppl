@@ -12,6 +12,7 @@ import 'seen_service.dart';
 import 'database_browser_screen.dart';
 import 'bignami_screen.dart';
 import 'ads_service.dart';
+import 'challenge.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -79,6 +80,55 @@ class _HomeScreenState extends State<HomeScreen> {
       StatsService.loadAll().then((a) {
         if (mounted) setState(() => _attempts = a);
       });
+    }
+  }
+
+  void _startChallenge(QuizDb db, Challenge c) => Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => QuizScreen(
+              questions: c.questions(db), title: 'Sfida', challenge: c),
+        ),
+      );
+
+  Future<void> _enterCode(QuizDb db) async {
+    final ctrl = TextEditingController();
+    String? error;
+    final c = await showDialog<Challenge>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setD) {
+          void ok() {
+            final c = Challenge.parse(ctrl.text, db.total);
+            if (c != null) return Navigator.pop(ctx, c);
+            setD(() => error = 'Codice non valido o versioni diverse: '
+                'aggiornate entrambi l\'app');
+          }
+
+          return AlertDialog(
+            title: const Text('Codice della sfida'),
+            content: TextField(
+              controller: ctrl,
+              autofocus: true,
+              minLines: 1,
+              maxLines: 4,
+              textCapitalization: TextCapitalization.characters,
+              decoration: InputDecoration(
+                  hintText: 'PPL-… o il messaggio intero', errorText: error),
+              onSubmitted: (_) => ok(),
+            ),
+            actions: [
+              TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('Annulla')),
+              FilledButton(onPressed: ok, child: const Text('Gioca')),
+            ],
+          );
+        },
+      ),
+    );
+    if (c != null && mounted) {
+      Navigator.pop(context); // foglio materie
+      _startChallenge(db, c);
     }
   }
 
@@ -206,6 +256,40 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       ),
       _ErrorsCard(onTap: () => showErrorPicker(context, db)),
+      _ModeCard(
+        icon: Icons.people_alt,
+        color: practiceColor,
+        title: 'Sfida un amico',
+        subtitle: 'Stesse domande, chi vince?',
+        onTap: () => showModalBottomSheet(
+          context: context,
+          isScrollControlled: true,
+          backgroundColor: Theme.of(context).colorScheme.surfaceContainerHigh,
+          shape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+          ),
+          builder: (_) => _SubjectPickSheet(
+            title: 'Sfida un amico',
+            subtitle: '${Challenge.count} quesiti dalle materie scelte; a fine '
+                'prova condividi il codice e l\'amico risponde alle stesse domande',
+            prefsKey: 'challenge',
+            partes: [...examDistribution.keys, 99],
+            initial: {for (var p = 1; p <= 9; p++) p},
+            itemSubtitle: (p) =>
+                '${db.byParte(p)?.questions.length ?? 0} domande',
+            total: (_) => Challenge.count,
+            extra: OutlinedButton.icon(
+              onPressed: () => _enterCode(db),
+              icon: const Icon(Icons.vpn_key_outlined),
+              label: const Text('Ho un codice'),
+            ),
+            onStart: (partes) {
+              Navigator.pop(context);
+              _startChallenge(db, Challenge.random({...partes}, db.total));
+            },
+          ),
+        ),
+      ),
     ];
     final study = [
       _ModeCard(
@@ -271,9 +355,17 @@ class _HomeScreenState extends State<HomeScreen> {
                 crossAxisSpacing: 12,
                 mainAxisExtent: 140,
               ),
-              delegate: SliverChildListDelegate(cards),
+              delegate: SliverChildListDelegate(
+                  cards.length.isOdd ? cards.sublist(0, cards.length - 1) : cards),
             ),
           ),
+          // card dispari: a tutta larghezza invece di lasciare un buco
+          if (cards.length.isOdd)
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              sliver: SliverToBoxAdapter(
+                  child: SizedBox(height: 140, child: cards.last)),
+            ),
         ];
     return CustomScrollView(
       slivers: [
@@ -430,6 +522,7 @@ class _SubjectPickSheet extends StatefulWidget {
   final int Function(Set<int> partes) total;
   final void Function(Set<int> partes) onStart;
   final List<int>? partes; // materie elencate, default le 10 d'esame
+  final Widget? extra; // bottone in più accanto a Inizia
   const _SubjectPickSheet({
     required this.title,
     required this.subtitle,
@@ -439,6 +532,7 @@ class _SubjectPickSheet extends StatefulWidget {
     required this.total,
     required this.onStart,
     this.partes,
+    this.extra,
   });
 
   @override
@@ -519,6 +613,10 @@ class _SubjectPickSheetState extends State<_SubjectPickSheet> {
             ),
             if (widget.prefsKey == 'exam') const _ExamTimerSwitch(),
             const SizedBox(height: 8),
+            if (widget.extra != null) ...[
+              SizedBox(width: double.infinity, child: widget.extra),
+              const SizedBox(height: 8),
+            ],
             SizedBox(
               width: double.infinity,
               child: FilledButton(

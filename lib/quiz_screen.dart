@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:math';
+import 'challenge.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'models.dart';
@@ -15,6 +17,7 @@ class QuizScreen extends StatefulWidget {
   final bool isExam;
   final bool isErrorReview;
   final Duration? timeLimit; // timer d'esame: allo scadere la prova si chiude
+  final Challenge? challenge;
   const QuizScreen({
     super.key,
     required this.questions,
@@ -22,6 +25,7 @@ class QuizScreen extends StatefulWidget {
     this.isExam = false,
     this.isErrorReview = false,
     this.timeLimit,
+    this.challenge,
   });
 
   @override
@@ -46,12 +50,19 @@ class _QuizScreenState extends State<QuizScreen> {
   // Gid gia' sbagliati PRIMA di questo tentativo: solo questi contano per il
   // tracciamento "ritentata" a fine quiz, cosi' un errore appena commesso in
   // questo stesso tentativo non si marca da solo come "gia' ritentato".
-  late final Set<int> _preExistingWrong = widget.questions
+  late final Set<int> _preExistingWrong = _qs
       .map((q) => q.gid)
       .where(SeenService.hasWrong)
       .toSet();
 
-  Question get _q => widget.questions[_index];
+  // Opzioni in ordine casuale a ogni quiz: niente risposte imparate a memoria
+  // per posizione. Le domande `lock` restano nell'ordine originale.
+  late final List<Question> _qs = [
+    for (final q in widget.questions) q.shuffled(_rnd)
+  ];
+  static final _rnd = Random();
+
+  Question get _q => _qs[_index];
 
   @override
   void initState() {
@@ -80,8 +91,8 @@ class _QuizScreenState extends State<QuizScreen> {
     // chiude eventuali dialog "Uscire?" o zoom figura sopra il quiz
     Navigator.of(context).popUntil((r) => r == ModalRoute.of(context));
     if (_locked) _answers.add(AnsweredQuestion(_q, _selected!));
-    for (var i = _answers.length; i < widget.questions.length; i++) {
-      _answers.add(AnsweredQuestion(widget.questions[i], -1));
+    for (var i = _answers.length; i < _qs.length; i++) {
+      _answers.add(AnsweredQuestion(_qs[i], -1));
     }
     _finish('${widget.title} · tempo scaduto');
   }
@@ -98,6 +109,7 @@ class _QuizScreenState extends State<QuizScreen> {
           answers: _answers,
           title: title,
           isExam: widget.isExam,
+          challenge: widget.challenge,
         ),
       ),
     );
@@ -158,7 +170,7 @@ class _QuizScreenState extends State<QuizScreen> {
     _advancing = true;
     _timer?.cancel();
     _answers.add(AnsweredQuestion(_q, _selected ?? -1));
-    if (_index >= widget.questions.length - 1) {
+    if (_index >= _qs.length - 1) {
       _finish(widget.title);
       return;
     }
@@ -197,7 +209,7 @@ class _QuizScreenState extends State<QuizScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final total = widget.questions.length;
+    final total = _qs.length;
     final showExplanation =
         _locked && _showExplanationFor(_selected == _q.correct);
 

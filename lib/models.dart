@@ -1,5 +1,7 @@
 import 'dart:convert';
+import 'dart:math';
 import 'package:flutter/services.dart' show rootBundle;
+import 'seen_service.dart';
 
 /// Una singola domanda del quiz.
 class Question {
@@ -12,6 +14,7 @@ class Question {
   final String? fig; // riferimento figura (assets/figures/<fig>.webp), se presente
   final String? explanation; // spiegazione della risposta, se disponibile
   final bool calc; // domanda di calcolo (QDR, RILPO, peso, carburante, TC/CH, deriva, ecc.)
+  final bool lock; // opzioni da non mescolare (si citano a vicenda o la spiegazione le cita per posizione)
 
   const Question({
     required this.gid,
@@ -23,6 +26,7 @@ class Question {
     this.fig,
     this.explanation,
     this.calc = false,
+    this.lock = false,
   });
 
   factory Question.fromJson(Map<String, dynamic> j, int parte) => Question(
@@ -35,7 +39,46 @@ class Question {
         fig: j['fig'] as String?,
         explanation: j['explanation'] as String?,
         calc: j['calc'] == true,
+        lock: j['lock'] == true,
       );
+
+  // Stessa regex di tool/mark_lock.py, che segna
+  // `lock` le domande con riferimenti che questa non sa rimappare.
+  static final _letterRef = RegExp(
+      r"([Oo]pzion[ei]\s+)([A-D](?:\s*\([^()]*\))?(?:\s*(?:,|e|ed|o|oppure)\s*[A-D](?:\s*\([^()]*\))?)*)(?![\w.])");
+  static final _letter = RegExp(r"\([^()]*\)|\b[A-D]\b");
+
+  /// Copia con le opzioni in ordine casuale: `correct` e le lettere citate
+  /// nella spiegazione ("opzione B", "opzioni A (250°) e C") seguono la
+  /// permutazione. Le domande `lock` restano come sono.
+  Question shuffled(Random rnd) {
+    if (lock || options.length < 2) return this;
+    final order = List.generate(options.length, (i) => i)..shuffle(rnd);
+    final pos = List.filled(order.length, 0); // pos[vecchio] = nuovo
+    for (var i = 0; i < order.length; i++) {
+      pos[order[i]] = i;
+    }
+    String letter(Match m) {
+      final i = m[0]!.codeUnitAt(0) - 65;
+      return m[0]!.length == 1 && i < pos.length
+          ? String.fromCharCode(65 + pos[i])
+          : m[0]!;
+    }
+
+    return Question(
+      gid: gid,
+      n: n,
+      q: q,
+      options: [for (final i in order) options[i]],
+      correct: pos[correct],
+      parte: parte,
+      fig: fig,
+      explanation: explanation?.replaceAllMapped(
+          _letterRef, (m) => m[1]! + m[2]!.replaceAllMapped(_letter, letter)),
+      calc: calc,
+      lock: lock,
+    );
+  }
 }
 
 /// Una materia (PARTE) con le sue domande.
@@ -99,6 +142,7 @@ class QuizDb {
     if (calcQuestions.isNotEmpty) {
       subs.add(Subject(parte: 99, name: 'Calcoli', questions: calcQuestions));
     }
+    SeenService.prune({for (final s in subs) for (final q in s.questions) q.gid});
     return QuizDb(
       source: (j['source'] ?? '') as String,
       generated: (j['generated'] ?? '') as String,

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'challenge.dart';
 import 'models.dart';
 import 'builder.dart';
 
@@ -15,11 +17,13 @@ class ResultsScreen extends StatelessWidget {
   final List<AnsweredQuestion> answers;
   final String title;
   final bool isExam;
+  final Challenge? challenge;
   const ResultsScreen({
     super.key,
     required this.answers,
     required this.title,
     this.isExam = false,
+    this.challenge,
   });
 
   @override
@@ -96,6 +100,10 @@ class ResultsScreen extends StatelessWidget {
               ],
             ),
           ),
+          if (challenge != null) ...[
+            const SizedBox(height: 16),
+            _challengeCard(context, challenge!, totalCorrect, total),
+          ],
           const SizedBox(height: 20),
           Text('Dettaglio per materia',
               style: theme.textTheme.titleMedium
@@ -119,6 +127,57 @@ class ResultsScreen extends StatelessWidget {
             label: const Text('Torna alla home'),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _challengeCard(BuildContext context, Challenge c, int mine, int total) {
+    final theme = Theme.of(context);
+    final other = c.score;
+    final (head, color) = other == null
+        ? ('Sfida un amico', theme.colorScheme.primary)
+        : mine > other
+            ? ('Hai vinto!', const Color(0xFF69F0AE))
+            : mine < other
+                ? ('Ha vinto il tuo amico', const Color(0xFFFF5252))
+                : ('Pareggio', theme.colorScheme.primary);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          children: [
+            Text(head,
+                style: TextStyle(
+                    fontSize: 22, fontWeight: FontWeight.w800, color: color)),
+            const SizedBox(height: 6),
+            Text(
+              other == null
+                  ? 'Manda il codice a un amico: risponderà alle stesse '
+                      '$total domande e vedrà chi ha vinto.'
+                  : 'Tu $mine · amico $other su $total. Rilancia: il codice '
+                      'ora porta il tuo punteggio.',
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 10),
+            SelectableText('PPL-${c.code(mine)}',
+                style: const TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 2,
+                    fontFamily: 'monospace')),
+            const SizedBox(height: 10),
+            FilledButton.icon(
+              // ponytail: appunti invece di share_plus, aggiungerlo se serve il foglio di condivisione
+              onPressed: () {
+                Clipboard.setData(ClipboardData(text: c.message(mine, total)));
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                    content: Text('Messaggio copiato: incollalo nella chat')));
+              },
+              icon: const Icon(Icons.copy),
+              label: const Text('Copia il messaggio'),
+            ),
+          ],
+        ),
       ),
     );
   }

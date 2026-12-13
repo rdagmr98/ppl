@@ -35,8 +35,16 @@ List<Question> buildExam(QuizDb db,
   for (final parte in selected) {
     final subject = db.byParte(parte);
     if (subject == null || subject.questions.isEmpty) continue;
-    final pool = _prioritizeUnseen(subject.questions, rnd);
-    final take = min(examDistribution[parte] ?? 0, pool.length);
+    // Esame: solo il pool ENAC (gid < 200000). Le 200000+ sono quesiti
+    // aggiunti da quizvds, utili allo studio ma non escono all'esame.
+    final need = examDistribution[parte] ?? 0;
+    final official = [
+      for (final q in subject.questions)
+        if (q.gid < 200000) q
+    ];
+    final pool = _prioritizeUnseen(
+        official.length >= need ? official : subject.questions, rnd);
+    final take = min(need, pool.length);
     result.addAll(pool.take(take));
   }
   return result;
