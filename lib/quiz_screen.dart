@@ -302,13 +302,33 @@ class _QuizScreenState extends State<QuizScreen> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Text(
-                          _q.q,
+                          _q.q.split('\n\n').first,
                           style: const TextStyle(
                             fontSize: 21,
                             height: 1.3,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
+                        // Bollettini METAR/TAF/SIGMET: dopo la riga vuota, a carattere fisso.
+                        if (_q.q.contains('\n\n')) ...[
+                          const SizedBox(height: 12),
+                          Container(
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .surfaceContainerHighest,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Text(
+                              _q.q.substring(_q.q.indexOf('\n\n') + 2),
+                              style: const TextStyle(
+                                  fontFamily: 'monospace',
+                                  fontSize: 12.5,
+                                  height: 1.4),
+                            ),
+                          ),
+                        ],
                         if (_q.fig != null) ...[
                           const SizedBox(height: 16),
                           GestureDetector(
