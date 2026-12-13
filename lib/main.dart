@@ -174,6 +174,37 @@ class _HomeScreenState extends State<HomeScreen> {
     const studyColor = Color(0xFF26A69A);
     final practice = [
       _ModeCard(
+        icon: Icons.bolt,
+        color: practiceColor,
+        title: 'Allenamento rapido',
+        subtitle: '30 quesiti',
+        onTap: () => showModalBottomSheet(
+          context: context,
+          isScrollControlled: true,
+          backgroundColor: Theme.of(context).colorScheme.surfaceContainerHigh,
+          shape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+          ),
+          builder: (_) => _SubjectPickSheet(
+            title: 'Allenamento rapido',
+            subtitle: '30 quesiti misti dalle materie scelte',
+            prefsKey: 'quick',
+            partes: [...examDistribution.keys, 99], // 99 = solo calcoli
+            initial: {for (var p = 1; p <= 9; p++) p}, // fonia EN esclusa
+            itemSubtitle: (p) =>
+                '${db.byParte(p)?.questions.length ?? 0} domande',
+            total: (sel) => min(
+                30,
+                sel.fold<int>(0,
+                    (sum, p) => sum + (db.byParte(p)?.questions.length ?? 0))),
+            onStart: (partes) {
+              Navigator.pop(context);
+              _start(buildMixed(db, 30, partes), 'Allenamento rapido');
+            },
+          ),
+        ),
+      ),
+      _ModeCard(
         icon: Icons.flight_takeoff,
         color: practiceColor,
         title: 'Esame completo',
@@ -220,37 +251,6 @@ class _HomeScreenState extends State<HomeScreen> {
               Navigator.pop(context);
               _start(buildExam(db, partes: partes), 'Esame per materie',
                   isExam: true);
-            },
-          ),
-        ),
-      ),
-      _ModeCard(
-        icon: Icons.bolt,
-        color: practiceColor,
-        title: 'Allenamento rapido',
-        subtitle: '30 quesiti',
-        onTap: () => showModalBottomSheet(
-          context: context,
-          isScrollControlled: true,
-          backgroundColor: Theme.of(context).colorScheme.surfaceContainerHigh,
-          shape: const RoundedRectangleBorder(
-            borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-          ),
-          builder: (_) => _SubjectPickSheet(
-            title: 'Allenamento rapido',
-            subtitle: '30 quesiti misti dalle materie scelte',
-            prefsKey: 'quick',
-            partes: [...examDistribution.keys, 99], // 99 = solo calcoli
-            initial: {for (var p = 1; p <= 9; p++) p}, // fonia EN esclusa
-            itemSubtitle: (p) =>
-                '${db.byParte(p)?.questions.length ?? 0} domande',
-            total: (sel) => min(
-                30,
-                sel.fold<int>(0,
-                    (sum, p) => sum + (db.byParte(p)?.questions.length ?? 0))),
-            onStart: (partes) {
-              Navigator.pop(context);
-              _start(buildMixed(db, 30, partes), 'Allenamento rapido');
             },
           ),
         ),
@@ -332,7 +332,8 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     ];
     // Card ad altezza fissa (non aspect ratio): la home sta in uno schermo e
-    // il testo non sfora sui telefoni stretti.
+    // il testo non sfora sui telefoni stretti. Con un numero dispari di card
+    // la prima va grande in cima, le altre restano in griglia 2x2.
     List<Widget> section(String title, List<Widget> cards) => [
           SliverToBoxAdapter(
             child: Padding(
@@ -346,6 +347,12 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
           ),
+          if (cards.length.isOdd)
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+              sliver: SliverToBoxAdapter(
+                  child: SizedBox(height: 140, child: cards.first)),
+            ),
           SliverPadding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             sliver: SliverGrid(
@@ -353,19 +360,12 @@ class _HomeScreenState extends State<HomeScreen> {
                 crossAxisCount: 2,
                 mainAxisSpacing: 12,
                 crossAxisSpacing: 12,
-                mainAxisExtent: 140,
+                mainAxisExtent: 120,
               ),
               delegate: SliverChildListDelegate(
-                  cards.length.isOdd ? cards.sublist(0, cards.length - 1) : cards),
+                  cards.length.isOdd ? cards.sublist(1) : cards),
             ),
           ),
-          // card dispari: a tutta larghezza invece di lasciare un buco
-          if (cards.length.isOdd)
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-              sliver: SliverToBoxAdapter(
-                  child: SizedBox(height: 140, child: cards.last)),
-            ),
         ];
     return CustomScrollView(
       slivers: [
@@ -1072,43 +1072,47 @@ class _ModeCard extends StatelessWidget {
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.all(12),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Container(
-                width: 64,
-                height: 64,
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.18),
-                  borderRadius: BorderRadius.circular(18),
+          // Icona più piccola nelle card basse della griglia (120).
+          child: LayoutBuilder(builder: (context, c) {
+            final big = c.maxHeight >= 130;
+            return Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Container(
+                  width: big ? 64 : 48,
+                  height: big ? 64 : 48,
+                  decoration: BoxDecoration(
+                    color: color.withValues(alpha: 0.18),
+                    borderRadius: BorderRadius.circular(big ? 18 : 14),
+                  ),
+                  child: Icon(icon, color: color, size: big ? 48 : 34),
                 ),
-                child: Icon(icon, color: color, size: 48),
-              ),
-              const SizedBox(height: 8),
-              // Una riga sola, rimpicciolita se serve: niente ellissi né
-              // overflow nelle card ad altezza fissa.
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  title,
-                  maxLines: 1,
-                  style: const TextStyle(
-                      fontSize: 14.5, fontWeight: FontWeight.bold),
+                const SizedBox(height: 8),
+                // Una riga sola, rimpicciolita se serve: niente ellissi né
+                // overflow nelle card ad altezza fissa.
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    title,
+                    maxLines: 1,
+                    style: const TextStyle(
+                        fontSize: 14.5, fontWeight: FontWeight.bold),
+                  ),
                 ),
-              ),
-              const SizedBox(height: 3),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  subtitle,
-                  maxLines: 1,
-                  style: TextStyle(
-                      fontSize: 11.5,
-                      color: theme.colorScheme.onSurfaceVariant),
+                const SizedBox(height: 3),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    subtitle,
+                    maxLines: 1,
+                    style: TextStyle(
+                        fontSize: 11.5,
+                        color: theme.colorScheme.onSurfaceVariant),
+                  ),
                 ),
-              ),
-            ],
-          ),
+              ],
+            );
+          }),
         ),
       ),
     );
